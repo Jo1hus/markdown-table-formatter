@@ -4,6 +4,10 @@ export const extension = 'md';
 function cells(line) {
   const row = line.trim();
   const list = [];
+  const lastTickRun = new Map();
+  for (const match of row.matchAll(/\\.|`+/g)) {
+    if (match[0].startsWith('`')) lastTickRun.set(match[0].length, match.index);
+  }
   let field = '';
   let ticks = 0;
   for (let i = 0; i < row.length; i++) {
@@ -14,7 +18,8 @@ function cells(line) {
       let end = i + 1;
       while (row[end]?.charCodeAt(0) === 96) end++;
       const size = end - i;
-      if (!ticks) ticks = size;
+      // A backtick run opens a code span only if a matching closer follows it.
+      if (!ticks && lastTickRun.get(size) > i) ticks = size;
       else if (ticks === size) ticks = 0;
       field += row.slice(i, end);
       i = end - 1;
@@ -25,7 +30,6 @@ function cells(line) {
       field += char;
     }
   }
-  if (ticks) throw new Error('Close all inline code spans before formatting.');
   list.push(field.trim());
   if (row.startsWith('|')) list.shift();
   if (!list.at(-1) && row.endsWith('|')) list.pop();
